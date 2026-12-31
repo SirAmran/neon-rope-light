@@ -600,7 +600,7 @@
               </label>
               <label class="field" for="phone">
                 <span>WhatsApp number</span>
-                <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="e.g. 0803 123 4567" required pattern="[0-9+() ]{10,18}" aria-describedby="phoneHint">
+                <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="e.g. 0803 123 4567" required pattern="[0-9+\(\) ]{10,18}" aria-describedby="phoneHint">
               </label>
               <label class="field field-full" for="address">
                 <span>Delivery address</span>
@@ -848,7 +848,7 @@
 
   <!-- Mobile sticky CTA -->
   <div class="mobile-bar" id="mobileBar">
-    <div><small>Neon Rope Light</small><b>₦16,000</b></div>
+    <div><small>Neon Rope Light</small><b id="mobileBarPrice">₦16,000</b></div>
     <a href="#pricing" class="btn btn-primary" data-cta="mobile-bar">Order now</a>
   </div>
 

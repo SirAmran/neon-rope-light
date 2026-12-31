@@ -410,6 +410,7 @@
     var sumPrice = $('#sumPrice');
     var sumTotal = $('#sumTotal');
     var btnPrice = $('#btnPrice');
+    var barPrice = $('#mobileBarPrice');
     var submitBtn = $('#submitBtn');
     var status = $('#orderStatus');
     var statusTitle = $('#statusTitle');
@@ -445,6 +446,7 @@
       if (sumPrice) sumPrice.textContent = priceText;
       if (sumTotal) sumTotal.textContent = priceText;
       if (btnPrice) btnPrice.textContent = priceText;
+      if (barPrice) barPrice.textContent = priceText;
       if (submitBtn) submitBtn.setAttribute('aria-label', 'Order ' + pack.name + ' for ' + priceText + ' on WhatsApp');
 
       if (announce) trackInitiateCheckout(key);

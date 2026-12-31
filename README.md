@@ -29,7 +29,7 @@ Plain HTML, CSS and JavaScript. No frameworks, no build step, no external fonts.
 - `assets/`: fonts (`woff2`), images (`webp`, `png`, `jpg`, `svg`) and two short `mp4` clips.
 - `robots.txt`, `sitemap.xml`, `site.webmanifest`, `netlify.toml`, `.nojekyll`.
 
-Fonts are subset and self-hosted: Sora for headings, Manrope for body text, plus a small extra subset for the Naira sign (₦). Total first load is roughly 300 KB including fonts, CSS, JS and images. Videos add about 1.6 MB only after a visitor taps play.
+Fonts are subset and self-hosted: Sora for headings, Manrope for body text, plus a small extra subset for the Naira sign (₦). Total first load is roughly 320 KB including fonts, CSS, JS and images. Videos add about 1.4 MB only after a visitor taps play.
 
 ## Run it locally
 
@@ -158,7 +158,7 @@ Tested in headless Edge at desktop and mobile widths:
 - No console errors, no horizontal overflow from 320 px to 1920 px.
 - Colour palettes and beat toggle update the preview and ARIA state.
 - Tapping a video loads and plays it; playing the second pauses the first.
-- Pack switching updates the summary, button price and accessible label.
+- Pack switching updates the summary, order button, mobile order bar price and accessible label.
 - Empty and invalid submissions are blocked in the page; a valid submission builds the correct WhatsApp link, order reference, status panel and copy button.
 - FAQ opens one item at a time.
 - Mobile order bar appears after the hero, hides while the order form is on screen.
