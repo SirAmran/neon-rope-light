@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://siramran.github.io/neon-rope-light/sitemap.xml

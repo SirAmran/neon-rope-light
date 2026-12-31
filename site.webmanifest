@@ -1,0 +1,13 @@
+{
+  "name": "Neon Rope Light by Yoyos Devices",
+  "short_name": "Neon Rope",
+  "description": "Smart RGBIC Neon Rope Light. Over 1 million colours, music sync, app and remote control. Delivered nationwide across Nigeria.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#05050a",
+  "theme_color": "#05050a",
+  "icons": [
+    { "src": "assets/img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/img/apple-touch-icon.png", "sizes": "180x180", "type": "image/png", "purpose": "any" }
+  ]
+}
