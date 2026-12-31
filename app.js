@@ -1,21 +1,28 @@
 /* ==========================================================================
    Neon Rope Light landing page interactions
-   No dependencies. No data is stored or sent anywhere except the WhatsApp
-   message the visitor chooses to send.
+   No dependencies. No data is stored or sent anywhere. The order text is
+   copied on the visitor's device so they can paste it into Instagram or email.
    ========================================================================== */
 (function () {
   'use strict';
 
   /* ------------------------------------------------------------------------
-     Store settings: edit these values to change prices, packs or the number
+     Store settings: edit these values to change prices, packs, delivery,
+     Instagram handle or email
      ------------------------------------------------------------------------ */
   var SETTINGS = {
-    whatsappNumber: '2348036726862',
+    instagram: 'yoyosdevices',
+    email: 'yoyosdevices@gmail.com',
     currency: '₦',
     packs: {
-      1: { qty: 1, name: '1 Kit', desc: 'One room glow-up', price: 16000 },
-      2: { qty: 2, name: '2 Kits', desc: 'Two rooms. Double the vibe.', price: 30000 },
-      3: { qty: 3, name: '3 Kits', desc: 'Whole-house glow', price: 43000 }
+      1: { qty: 1, name: '1 Kit', desc: 'One room glow-up', price: 20000 },
+      3: { qty: 3, name: '3 Kits', desc: 'Whole-house glow', price: 55000 }
+    },
+    /* Delivery is free in Kano (pay on delivery). Other states pay this flat fee. */
+    delivery: {
+      homeState: 'Kano',
+      homeFee: 0,
+      otherFee: 5000
     },
     paletteMap: {
       aurora: { c1: '#24f0e4', c2: '#4d8dff', c3: '#8b5cff', c4: '#ff3ebf', label: 'Aurora' },
@@ -84,6 +91,21 @@
     return String(value == null ? '' : value).replace(/\s+/g, ' ').trim().slice(0, max || 300);
   }
 
+  function isHomeState(state) {
+    return cleanLine(state, 40) === SETTINGS.delivery.homeState;
+  }
+
+  /* Delivery is free in Kano. Every other state pays the flat fee. */
+  function getDeliveryFee(state) {
+    var s = cleanLine(state, 40);
+    if (!s) return 0;
+    return isHomeState(s) ? SETTINGS.delivery.homeFee : SETTINGS.delivery.otherFee;
+  }
+
+  function getTotal(packValue, state) {
+    return getPack(packValue).price + getDeliveryFee(state);
+  }
+
   /* Validates the order form fields and returns { valid, errors, firstInvalid, order } */
   function validateOrder(values) {
     var v = values || {};
@@ -93,14 +115,13 @@
     var address = cleanLine(v.address, 220);
     var city = cleanLine(v.city, 60);
     var state = cleanLine(v.state, 40);
-    var payment = cleanLine(v.payment, 30) || 'Pay on delivery';
     var notes = cleanLine(v.notes, 240);
 
     if (name.length < 2) {
       errors.name = 'Please enter your full name.';
     }
     if (!phoneRaw) {
-      errors.phone = 'Please enter your WhatsApp number.';
+      errors.phone = 'Please enter your phone number.';
     } else if (!isValidNigerianMobile(phoneRaw)) {
       errors.phone = 'Enter a valid Nigerian mobile number, for example 0803 123 4567.';
     }
@@ -114,7 +135,7 @@
       errors.state = 'Please select your state.';
     }
     if (!v.consent) {
-      errors.consent = 'Please tick the box so we can contact you on WhatsApp about this order.';
+      errors.consent = 'Please tick the box so we can contact you about this order.';
     }
 
     var orderFields = ['name', 'phone', 'address', 'city', 'state', 'consent'];
@@ -128,6 +149,14 @@
 
     var packKey = getPackKey(v.pack);
     var pack = SETTINGS.packs[packKey];
+    var home = isHomeState(state);
+    var paymentChoice = cleanLine(v.payment, 30);
+    /* Pay on delivery is offered in Kano only. Other states pay by bank transfer. */
+    var payment;
+    if (!state) payment = paymentChoice === 'Bank transfer' ? 'Bank transfer' : 'Pay on delivery';
+    else if (home) payment = paymentChoice === 'Bank transfer' ? 'Bank transfer' : 'Pay on delivery';
+    else payment = 'Bank transfer';
+    var deliveryFee = state ? getDeliveryFee(state) : 0;
 
     return {
       valid: !firstInvalid,
@@ -142,7 +171,10 @@
         address: address,
         city: city,
         state: state,
-        payment: payment === 'Bank transfer' ? 'Bank transfer' : 'Pay on delivery',
+        homeState: home,
+        payment: payment,
+        deliveryFee: deliveryFee,
+        total: pack.price + deliveryFee,
         notes: notes
       }
     };
@@ -151,6 +183,10 @@
   function buildOrderMessage(order, ref) {
     var pack = order.pack || getPack(order.packKey);
     var subtotal = formatNaira(pack.price);
+    var state = cleanLine(order.state, 40);
+    var fee = state ? getDeliveryFee(state) : null;
+    var total = pack.price + (fee || 0);
+    var deliveryText = fee === null ? 'To be confirmed' : (fee === 0 ? 'Free' : formatNaira(fee));
     var lines = [
       'Hello Yoyos Devices, I want to order the Neon Rope Light.',
       '',
@@ -158,24 +194,47 @@
       'Pack: ' + pack.name + ' (' + subtotal + ')',
       'Quantity: ' + pack.qty + (pack.qty === 1 ? ' kit' : ' kits'),
       'Subtotal: ' + subtotal,
+      'Delivery' + (state ? ' (' + state + ')' : '') + ': ' + deliveryText,
+      'Total: ' + formatNaira(total),
       '',
       'Name: ' + order.name,
-      'WhatsApp: ' + (order.phoneDisplay || formatPhoneForMessage(order.phone)),
+      'Phone: ' + (order.phoneDisplay || formatPhoneForMessage(order.phone)),
       'Delivery address: ' + order.address,
       'City / Area: ' + order.city,
-      'State: ' + order.state,
+      'State: ' + state,
       'Payment: ' + order.payment
     ];
     if (order.notes) {
       lines.push('Notes: ' + order.notes);
     }
     lines.push('');
-    lines.push('Please confirm the delivery fee and delivery time to my location. Thank you.');
+    if (order.payment === 'Bank transfer') {
+      lines.push('Please send the bank account details so I can pay. Thank you.');
+    } else {
+      lines.push('Please confirm my order and delivery time. Thank you.');
+    }
     return lines.join('\n');
   }
 
-  function buildWhatsAppUrl(message) {
-    return 'https://wa.me/' + SETTINGS.whatsappNumber + '?text=' + encodeURIComponent(message);
+  /* ---------- Contact links (Instagram first, email as backup) ---------- */
+  function instagramProfileUrl() {
+    return 'https://www.instagram.com/' + SETTINGS.instagram + '/';
+  }
+
+  /* ig.me opens the Instagram app chat directly on phones. It is mobile only. */
+  function instagramDmUrl() {
+    return 'https://ig.me/m/' + SETTINGS.instagram;
+  }
+
+  function buildInstagramUrl() {
+    var ua = (typeof navigator !== 'undefined' && navigator.userAgent) || '';
+    var mobile = /Android|iPhone|iPad|iPod|IEMobile|Mobile/i.test(ua);
+    return mobile ? instagramDmUrl() : instagramProfileUrl();
+  }
+
+  function buildEmailUrl(message, ref) {
+    var subject = 'Neon Rope Light order' + (ref ? ' ' + ref : '');
+    return 'mailto:' + SETTINGS.email + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(message || '');
   }
 
   var api = {
@@ -185,10 +244,16 @@
     isValidNigerianMobile: isValidNigerianMobile,
     formatPhoneForMessage: formatPhoneForMessage,
     getPack: getPack,
+    getDeliveryFee: getDeliveryFee,
+    getTotal: getTotal,
+    isHomeState: isHomeState,
     reference: reference,
     validateOrder: validateOrder,
     buildOrderMessage: buildOrderMessage,
-    buildWhatsAppUrl: buildWhatsAppUrl
+    instagramProfileUrl: instagramProfileUrl,
+    instagramDmUrl: instagramDmUrl,
+    buildInstagramUrl: buildInstagramUrl,
+    buildEmailUrl: buildEmailUrl
   };
   window.YoyosNeon = api;
 
@@ -398,16 +463,25 @@
     });
   }
 
-  /* ---------- Checkout: pack sync, validation, WhatsApp order ---------- */
+  /* ---------- Checkout: pack sync, delivery, validation, Instagram order ---------- */
   function initCheckout() {
     var form = $('#orderForm');
     if (!form) return;
 
     var packInputs = $all('input[name="pack"]');
     var packLabels = $all('.pack');
+    var stateSelect = form.elements['state'];
+    var payPodOpt = $('#payPodOpt');
+    var payGrid = $('#payGrid');
+    var payPod = $('#payPod');
+    var payBank = $('#payBank');
+    var payHint = $('#payHint');
     var sumName = $('#sumName');
     var sumDesc = $('#sumDesc');
     var sumPrice = $('#sumPrice');
+    var sumSubtotal = $('#sumSubtotal');
+    var sumDeliveryLabel = $('#sumDeliveryLabel');
+    var sumDelivery = $('#sumDelivery');
     var sumTotal = $('#sumTotal');
     var btnPrice = $('#btnPrice');
     var barPrice = $('#mobileBarPrice');
@@ -415,7 +489,8 @@
     var status = $('#orderStatus');
     var statusTitle = $('#statusTitle');
     var statusText = $('#statusText');
-    var waFallback = $('#waFallback');
+    var igFallback = $('#igFallback');
+    var emailFallback = $('#emailFallback');
     var copyBtn = $('#copyOrder');
     var copyArea = $('#orderCopyText');
     var errorBox = $('#formError');
@@ -428,11 +503,51 @@
       return checked ? checked.value : '1';
     }
 
+    function selectedState() {
+      return stateSelect ? String(stateSelect.value || '') : '';
+    }
+
+    /* Refresh the order summary, totals and button label from the chosen pack and state */
+    function syncSummary() {
+      var pack = SETTINGS.packs[currentPackKey];
+      var state = selectedState();
+      var fee = getDeliveryFee(state);
+      var total = pack.price + fee;
+      var priceText = formatNaira(pack.price);
+      var totalText = formatNaira(total);
+
+      if (sumName) sumName.textContent = pack.name;
+      if (sumDesc) sumDesc.textContent = pack.desc;
+      if (sumPrice) sumPrice.textContent = priceText;
+      if (sumSubtotal) sumSubtotal.textContent = priceText;
+      if (sumDeliveryLabel) sumDeliveryLabel.textContent = state ? 'Delivery (' + state + ')' : 'Delivery';
+      if (sumDelivery) sumDelivery.textContent = state ? (fee === 0 ? 'Free' : formatNaira(fee)) : 'Select your state';
+      if (sumTotal) sumTotal.textContent = totalText;
+      if (btnPrice) btnPrice.textContent = totalText;
+      if (barPrice) barPrice.textContent = priceText;
+      if (submitBtn) {
+        submitBtn.setAttribute('aria-label', state
+          ? 'Order ' + pack.name + ' to ' + state + ' for ' + totalText + ' via Instagram'
+          : 'Order ' + pack.name + ' for ' + priceText + ' via Instagram');
+      }
+    }
+
+    /* Pay on delivery is offered in Kano only. Other states switch to bank transfer. */
+    function syncState() {
+      var state = selectedState();
+      var home = isHomeState(state);
+      if (payPodOpt) payPodOpt.hidden = !!state && !home;
+      if (payGrid) payGrid.classList.toggle('single', !!state && !home);
+      if (payHint) payHint.hidden = !state || home;
+      if (state && !home) {
+        if (payBank) payBank.checked = true;
+      }
+      syncSummary();
+    }
+
     function syncPack(value, announce) {
       var key = getPackKey(value);
-      var pack = SETTINGS.packs[key];
       currentPackKey = key;
-      var priceText = formatNaira(pack.price);
 
       packLabels.forEach(function (label) {
         label.classList.toggle('selected', label.getAttribute('data-pack') === key);
@@ -441,14 +556,7 @@
         input.checked = String(input.value) === key;
       });
 
-      if (sumName) sumName.textContent = pack.name;
-      if (sumDesc) sumDesc.textContent = pack.desc;
-      if (sumPrice) sumPrice.textContent = priceText;
-      if (sumTotal) sumTotal.textContent = priceText;
-      if (btnPrice) btnPrice.textContent = priceText;
-      if (barPrice) barPrice.textContent = priceText;
-      if (submitBtn) submitBtn.setAttribute('aria-label', 'Order ' + pack.name + ' for ' + priceText + ' on WhatsApp');
-
+      syncSummary();
       if (announce) trackInitiateCheckout(key);
     }
 
@@ -458,7 +566,13 @@
       });
     });
 
+    on(stateSelect, 'change', function () {
+      syncState();
+      trackEngaged();
+    });
+
     syncPack(selectedPackValue(), false);
+    syncState();
 
     /* Error helpers */
     function setFieldError(fieldName, message) {
@@ -507,7 +621,7 @@
         address: val('address'),
         city: val('city'),
         state: val('state'),
-        payment: paymentEl ? paymentEl.value : 'Pay on delivery',
+        payment: paymentEl ? paymentEl.value : '',
         notes: val('notes'),
         consent: !!(consentEl && consentEl.checked)
       };
@@ -530,13 +644,14 @@
 
     /* Optional: fire InitiateCheckout the first time someone engages with the form */
     var engaged = false;
-    on(form, 'focusin', function () {
+    function trackEngaged() {
       if (engaged) return;
       engaged = true;
       trackInitiateCheckout(currentPackKey);
-    });
+    }
+    on(form, 'focusin', trackEngaged);
 
-    function openWhatsApp(url) {
+    function openLink(url) {
       var link = document.createElement('a');
       link.href = url;
       link.target = '_blank';
@@ -559,17 +674,20 @@
       }
       clearErrors();
 
+      var handle = '@' + SETTINGS.instagram;
       var ref = reference();
       var message = buildOrderMessage(result.order, ref);
-      var url = buildWhatsAppUrl(message);
+      var url = buildInstagramUrl();
+      var emailUrl = buildEmailUrl(message, ref);
       lastOrder = { ref: ref, message: message, url: url, packKey: result.order.packKey, pack: result.order.pack };
 
-      if (waFallback) waFallback.setAttribute('href', url);
+      if (igFallback) igFallback.setAttribute('href', url);
+      if (emailFallback) emailFallback.setAttribute('href', emailUrl);
       if (copyBtn) copyBtn.textContent = 'Copy order';
       if (copyArea) { copyArea.hidden = true; copyArea.value = ''; }
       if (statusTitle) statusTitle.textContent = 'Order ' + ref + ' is ready to send';
       if (statusText) {
-        statusText.textContent = 'WhatsApp should have opened with your order filled in. Tap Send there to finish. If nothing opened, tap Open WhatsApp or copy the order and send it to us.';
+        statusText.textContent = 'Instagram should have opened in a new tab. Paste your order into the chat with ' + handle + ' and tap send. If nothing opened, tap Open Instagram or copy the order below.';
       }
       if (status) {
         status.hidden = false;
@@ -580,19 +698,46 @@
         }
       }
 
-      var price = result.order.pack.price;
       trackInitiateCheckout(result.order.packKey);
       track('Contact', {
         content_name: 'Neon Rope Light',
-        content_category: 'WhatsApp Order',
+        content_category: 'Instagram Order',
         content_ids: ['neon-rope-light'],
         content_type: 'product',
-        value: price,
+        value: result.order.total,
         currency: 'NGN'
       });
 
-      openWhatsApp(url);
+      /* Open the chat first (needs the click), then copy the order so it is ready to paste */
+      openLink(url);
+      copyText(message).then(function (ok) {
+        if (ok) {
+          if (statusText) statusText.textContent = 'Your order is copied. Paste it into the chat with ' + handle + ' on Instagram and tap send.';
+        } else {
+          showCopyArea(message);
+          if (copyBtn) copyBtn.textContent = 'Select the text below';
+          if (statusText) statusText.textContent = 'Instagram should have opened in a new tab. Copy your order from the box below, paste it into the chat with ' + handle + ' and send.';
+          window.setTimeout(function () {
+            if (copyBtn) copyBtn.textContent = 'Copy order';
+          }, 3200);
+        }
+      });
     });
+
+    /* Clipboard blocked: reveal the order text in the box, selected and scrolled to the top */
+    function showCopyArea(text) {
+      if (!copyArea) return;
+      copyArea.value = text;
+      copyArea.hidden = false;
+      try {
+        copyArea.focus();
+        copyArea.select();
+        copyArea.scrollTop = 0;
+      } catch (err) { /* ignore */ }
+      window.setTimeout(function () {
+        try { copyArea.scrollTop = 0; } catch (err) { /* ignore */ }
+      }, 0);
+    }
 
     function copyText(text) {
       if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function' && window.isSecureContext) {
@@ -627,11 +772,7 @@
           }, 2200);
         } else {
           /* Clipboard blocked: show the order text so it can still be copied by hand */
-          if (copyArea) {
-            copyArea.value = lastOrder.message;
-            copyArea.hidden = false;
-            try { copyArea.focus(); copyArea.select(); } catch (err) { /* ignore */ }
-          }
+          showCopyArea(lastOrder.message);
           if (copyBtn) copyBtn.textContent = 'Select the text below';
           window.setTimeout(function () {
             if (copyBtn) copyBtn.textContent = 'Copy order';
@@ -666,7 +807,7 @@
   /* ---------- CTA + contact tracking ---------- */
   function initTracking() {
     var orderCtas = { 'header-order': 1, 'hero-order': 1, 'final-order': 1, 'mobile-bar': 1 };
-    var chatCtas = { 'chat-first': 1, 'faq-chat': 1, 'faq-bulk': 1, 'final-chat': 1, 'float-chat': 1, 'footer-wa': 1 };
+    var chatCtas = { 'chat-first': 1, 'faq-chat': 1, 'faq-bulk': 1, 'final-chat': 1, 'float-chat': 1, 'footer-chat': 1 };
 
     on(document, 'click', function (event) {
       var target = event.target && event.target.closest ? event.target.closest('[data-cta]') : null;
@@ -679,7 +820,7 @@
       } else if (chatCtas[cta]) {
         track('Contact', {
           content_name: 'Neon Rope Light',
-          content_category: cta === 'faq-bulk' ? 'Bulk enquiry' : 'WhatsApp Chat'
+          content_category: cta === 'faq-bulk' ? 'Bulk enquiry' : 'Instagram Chat'
         });
       }
     });

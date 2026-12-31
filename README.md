@@ -1,11 +1,13 @@
 # Neon Rope Light by Yoyos Devices
 
-A fast, mobile-first landing page for the smart RGBIC Neon Rope Light. It uses real footage of the kit, an interactive colour studio, clear pricing and a WhatsApp order flow that works without a backend or payment gateway.
+A fast, mobile-first landing page for the smart RGBIC Neon Rope Light. It uses real footage of the kit, an interactive colour studio, clear pricing and an Instagram-first order flow that works without a backend or payment gateway.
 
 - **Live site:** https://siramran.github.io/neon-rope-light/
 - **Repo:** https://github.com/SirAmran/neon-rope-light
 - **Seller:** Yoyos Devices, Computer Village, Ikeja, Lagos
-- **Price:** 1 kit for ₦16,000, 2 kits for ₦30,000, 3 kits for ₦43,000
+- **Price:** 1 kit for ₦20,000, 3 kits for ₦55,000
+- **Delivery:** free within Kano with pay on delivery. A flat ₦5,000 delivery fee applies to other states.
+- **Order channel:** Instagram (@yoyosdevices) first, email (yoyosdevices@gmail.com) as backup
 
 ## What is on the page
 
@@ -14,9 +16,9 @@ A fast, mobile-first landing page for the smart RGBIC Neon Rope Light. It uses r
 3. **Feature cards**: music reactive modes, app and remote control, flexible shaping and one-tap scenes.
 4. **Real footage**: two click-to-play clips from the real kit. Videos only load when tapped, so the first load stays light.
 5. **What's inside**: the five items visible in the unboxing: rope light, Bluetooth controller, remote, power adapter and manual.
-6. **Packs and order form**: three bundle cards, an order summary and a validated form that opens WhatsApp with the order written out.
-7. **Trust band, FAQ, final call to action, footer** and a sticky order bar on mobile.
-8. **Privacy note** at `privacy.html` explaining the WhatsApp flow and the Meta Pixel.
+6. **Packs and order form**: two bundle cards (1 kit and 3 kits), a live order summary with subtotal, delivery fee and total, and a validated form that opens Instagram with the order copied and ready to paste.
+7. **Trust band, FAQ, final call to action, footer**, a floating Instagram button on desktop and a sticky order bar on mobile.
+8. **Privacy note** at `privacy.html` explaining the Instagram and email flow and the Meta Pixel.
 
 ## Tech
 
@@ -24,12 +26,12 @@ Plain HTML, CSS and JavaScript. No frameworks, no build step, no external fonts.
 
 - `index.html`: markup, SEO meta, Open Graph, JSON-LD (Organization, WebSite, Product, FAQPage) and Meta Pixel base code.
 - `styles.css`: all styling, self-hosted fonts, responsive rules and reduced-motion support.
-- `app.js`: colour studio, click-to-play videos, FAQ accordion, pack and summary sync, form validation, WhatsApp order builder, copy order, mobile order bar and pixel event tracking.
+- `app.js`: colour studio, click-to-play videos, FAQ accordion, pack and delivery sync, form validation, Instagram order builder, copy order, email fallback, mobile order bar and pixel event tracking.
 - `privacy.html`: privacy note.
 - `assets/`: fonts (`woff2`), images (`webp`, `png`, `jpg`, `svg`) and two short `mp4` clips.
 - `robots.txt`, `sitemap.xml`, `site.webmanifest`, `netlify.toml`, `.nojekyll`.
 
-Fonts are subset and self-hosted: Sora for headings, Manrope for body text, plus a small extra subset for the Naira sign (₦). Total first load is roughly 320 KB including fonts, CSS, JS and images. Videos add about 1.4 MB only after a visitor taps play.
+Fonts are subset and self-hosted: Sora for headings, Manrope for body text, plus a small extra subset for the Naira sign (₦). Total first load is roughly 330 KB including fonts, CSS, JS and images. Videos add about 1.4 MB only after a visitor taps play.
 
 ## Run it locally
 
@@ -64,66 +66,85 @@ Open `app.js` and look at `SETTINGS` at the top:
 
 ```js
 var SETTINGS = {
-  whatsappNumber: '2348036726862',
+  instagram: 'yoyosdevices',
+  email: 'yoyosdevices@gmail.com',
   currency: '₦',
   packs: {
-    1: { qty: 1, name: '1 Kit', desc: 'One room glow-up', price: 16000 },
-    2: { qty: 2, name: '2 Kits', desc: 'Two rooms. Double the vibe.', price: 30000 },
-    3: { qty: 3, name: '3 Kits', desc: 'Whole-house glow', price: 43000 }
+    1: { qty: 1, name: '1 Kit', desc: 'One room glow-up', price: 20000 },
+    3: { qty: 3, name: '3 Kits', desc: 'Whole-house glow', price: 55000 }
+  },
+  // Delivery is free in Kano (pay on delivery). Other states pay this flat fee.
+  delivery: {
+    homeState: 'Kano',
+    homeFee: 0,
+    otherFee: 5000
   },
   ...
 };
 ```
 
-`SETTINGS` drives the order summary, the button label and the WhatsApp message. The prices written in the HTML still have to be kept in sync by hand when you change them:
+`SETTINGS` drives the order summary, the totals, the button label, the WhatsApp-free order message and the Instagram and email links. The prices, fees and copy written in the HTML still have to be kept in sync by hand when you change them:
 
-- **Pack cards, FAQ answer, header and hero prices, footer line** in `index.html`.
-- **JSON-LD** in the `<head>` of `index.html`: `lowPrice`, `highPrice` and the FAQ answer text.
-- **`<title>` and meta descriptions** if the entry price changes.
-- **WhatsApp links** in `index.html`: search and replace `2348036726862` everywhere (form settings, chat links, footer, JSON-LD `telephone`).
-- **Meta Pixel ID**: currently `1089814320052865`, reused from another Yoyos Devices page. It appears in the Meta Pixel block in `index.html`. Replace it with this product's own pixel if you create one. Pixel events are sent from `app.js`: `InitiateCheckout` when a visitor taps an order call to action, changes pack or starts the form (deduped per pack), and `Contact` when they open a chat link or submit the order. Tracking is wrapped so a blocked pixel never breaks checkout.
+- **Pack cards, summary, FAQ answers, header, hero and final prices, footer line and mobile bar** in `index.html`.
+- **JSON-LD** in the `<head>` of `index.html`: `lowPrice`, `highPrice`, `offerCount` and the FAQ answer text (keep the FAQ schema text identical to the visible FAQ answers, the QA driver compares them).
+- **`<title>`, meta descriptions, Open Graph and Twitter descriptions** if the entry price or delivery rules change.
+- **Instagram handle and links** in `index.html`: search for `yoyosdevices` and replace it in the chat links, footer, floating button, JSON-LD `sameAs` and the noscript note. In `app.js` change `SETTINGS.instagram`. The order submit uses `https://ig.me/m/yoyosdevices` on phones (opens the Instagram app chat) and `https://www.instagram.com/yoyosdevices/` on desktop (ig.me returns HTTP 400 for desktop browsers).
+- **Email fallback** in `index.html` (`mailto:` links in the status panel, footer, privacy note and noscript) and `SETTINGS.email`.
+- **Meta Pixel ID**: currently `1089814320052865`, reused from another Yoyos Devices page. It appears in the Meta Pixel block in `index.html`. Replace it with this product's own pixel if you create one. Pixel events are sent from `app.js`: `InitiateCheckout` when a visitor taps an order call to action, changes pack or starts the form (deduped per pack value), and `Contact` when they open a chat link (`Instagram Chat`, or `Bulk enquiry` for the bulk FAQ link) or submit the order (`Instagram Order`). Tracking is wrapped so a blocked pixel never breaks checkout.
 - **Open Graph / social image**: `assets/img/og.jpg` (1200 x 630). Regenerate it if prices or copy change.
-- **Bundle prices are editable assumptions.** The source footage only shows "16k" for one kit. Two kits for ₦30,000 and three kits for ₦43,000 are sensible discounts created for this page so there is a reason to buy more than one. Confirm or change them before running paid traffic.
+- **Bundle price and delivery rules come from the seller.** One kit is ₦20,000 and three kits are ₦55,000. Pay on delivery is offered within Kano only; other states pay by bank transfer. There is no 2-kit pack because no price was given for it.
 
 ## Order flow
 
 The page is static and takes no payment.
 
-1. The visitor picks a pack. The summary and button price update immediately.
-2. They fill in name, WhatsApp number, delivery address, city, state, payment preference and optional notes, then tick consent.
-3. `app.js` validates the fields in the browser, including a Nigerian mobile number check (`0` plus 10 digits, or `+234` / `234` forms, which are normalised to local format in the message).
-4. On success it builds an order reference (`NR-XXXXXX`, random, not stored), a plain-text order and a `https://wa.me/2348036726862?text=...` link, then opens that link in a new tab. If the popup is blocked, the status panel shows an **Open WhatsApp** button and a **Copy order** button.
-5. Nothing is saved by the page. The order only reaches Yoyos Devices when the visitor taps send inside WhatsApp.
-6. Delivery fee and delivery time are confirmed on WhatsApp before dispatch. No fake delivery promises are made.
+1. The visitor picks a pack. The summary, button price and mobile bar price update immediately.
+2. They fill in name, phone number, delivery address, city, state, payment choice and optional notes, then tick consent.
+3. Choosing a state updates the summary straight away. **Kano** shows `Free` delivery and keeps both payment options. **Every other state** adds the ₦5,000 delivery fee to the total and the button, hides pay on delivery, switches payment to bank transfer and shows a short note explaining why. Before a state is chosen, delivery reads `Select your state` and no fee is added.
+4. `app.js` validates the fields in the browser, including a Nigerian mobile number check (`0` plus 10 digits, or `+234` / `234` forms, which are normalised to local format in the message).
+5. On success it builds an order reference (`NR-XXXXXX`, random, not stored), a plain-text order including the delivery fee and total, an Instagram link (`ig.me/m/...` on phones, the profile on desktop) and a prefilled `mailto:` link as backup.
+6. It opens Instagram in a new tab and copies the order text to the clipboard. If the copy fails, the status panel reveals the order text in a box ready to select and copy, and the order message is selected in the box. The panel also offers **Open Instagram**, **Copy order** and **Email instead**.
+7. Nothing is saved by the page. The order only reaches Yoyos Devices when the visitor pastes it into the Instagram chat and taps send, or sends the email.
+8. Combined with step 3: outside Kano the message ends by asking for the bank account details, while Kano orders using pay on delivery ask for confirmation of the order and delivery time.
 
-The order message looks like this:
+The order message looks like this (3 kits to Lagos, bank transfer):
 
 ```text
 Hello Yoyos Devices, I want to order the Neon Rope Light.
 
 Order ref: NR-K7M2QX
-Pack: 2 Kits (₦30,000)
-Quantity: 2 kits
-Subtotal: ₦30,000
+Pack: 3 Kits (₦55,000)
+Quantity: 3 kits
+Subtotal: ₦55,000
+Delivery (Lagos): ₦5,000
+Total: ₦60,000
 
 Name: Amina Yusuf
-WhatsApp: 0803 123 4567
+Phone: 0803 123 4567
 Delivery address: 12 Adeola Street, Off Allen Avenue
 City / Area: Ikeja
 State: Lagos
-Payment: Pay on delivery
+Payment: Bank transfer
 Notes: Please call before delivery
 
-Please confirm the delivery fee and delivery time to my location. Thank you.
+Please send the bank account details so I can pay. Thank you.
 ```
+
+For Kano the delivery line reads `Delivery (Kano): Free`, the total is the pack price, payment can be `Pay on delivery` or `Bank transfer`, and a pay on delivery order ends with `Please confirm my order and delivery time. Thank you.`
 
 ## Claims: confirmed vs not invented
 
-Only claims supported by the product footage, the included manual or the existing Yoyos Devices store details are used. No reviews, ratings, stock counters, countdowns or fake discounts were added.
+Only claims supported by the product footage, the included manual, the existing Yoyos Devices store details or the seller's instructions are used. No reviews, ratings, stock counters, countdowns or fake discounts were added.
 
 | Claim on the page | Where it comes from |
 | --- | --- |
-| ₦16,000 | "16k" overlay burned into the newest product video |
+| ₦20,000 for 1 kit, ₦55,000 for 3 kits | Seller's instructions ("selling 1 unit for 20k and 55k for 3"). The "Save ₦5,000" badge is the difference against three single kits at ₦20,000. |
+| Pay on delivery in Kano | Seller's instructions ("across kano and its pay on delivery") |
+| ₦5,000 delivery fee to other states | Seller's instructions ("for other states lets start at 5k delivery fee") |
+| Delivery is free within Kano | **Assumption** flagged to the seller: no Kano delivery fee was mentioned, so it is shown as free. Change `SETTINGS.delivery.homeFee` and the copy if Kano delivery costs extra. |
+| Other states pay by bank transfer | **Assumption** flagged to the seller: the original store offered pay on delivery nationwide, but pay on delivery is now offered in Kano only and other states are asked to pay by bank transfer after the ₦5,000 delivery fee was introduced. Confirm before running paid traffic. |
+| Instagram @yoyosdevices | Found through the Yoyos Devices Facebook page link and checked to exist. Confirm it is the right account. |
+| Email yoyosdevices@gmail.com, phone +234 803 672 6862, Computer Village address | Existing Yoyos Devices store details |
 | Smart RGBIC neon rope light, bendable and shapeable | Footage shows the coiled flexible rope and shaped wall run; "RGBIC" matches the multi-colour display |
 | Bluetooth controller pairs with the app | Footage of the controller and the app on the phone |
 | App control: colours, preset scenes, speed, timer, Music mode | App screens and manual shown in the footage |
@@ -131,12 +152,11 @@ Only claims supported by the product footage, the included manual or the existin
 | Music mode, preset scenes, speed, timer | App screens in the footage |
 | Remote, power adapter and manual included | Unboxing footage |
 | Plug and play, no electrician needed | Plug-in adapter shown and setup shown in the footage |
-| Pay on delivery, bank transfer, nationwide delivery | Existing Yoyos Devices store details |
-| WhatsApp number, email, Computer Village address | Existing Yoyos Devices store details |
+| Nationwide delivery | Existing Yoyos Devices store details and the seller's state-by-state delivery fee |
 
-Intentionally **not** claimed because they were not confirmed: rope length, voltage or wattage, waterproof rating or outdoor use, app name or voice assistant support, warranty length, delivery fee or delivery time, customer reviews or order counts.
+Intentionally **not** claimed because they were not confirmed: rope length, voltage or wattage, waterproof rating or outdoor use, app name or voice assistant support, warranty length, delivery time, customer reviews or order counts, and a 2-kit bundle price.
 
-Worth confirming with the supplier or store owner and then adding if true: rope length, warranty terms, delivery fee and typical delivery time by state, the app name (for the manual or FAQ), and current stock.
+Worth confirming with the supplier or store owner and then adding if true: whether Kano delivery is free and whether other states really pay by bank transfer only, rope length, warranty terms, typical delivery time by state, the app name (for the manual or FAQ), and current stock.
 
 ## Assets
 
@@ -147,22 +167,24 @@ All images and clips were produced from the newest product video supplied (the u
 - `assets/img/kit.webp`, `remote.webp`: product close-ups.
 - `assets/video/demo-action.mp4`: wall demo, about 8 seconds, muted, 720 x 1010, H.264.
 - `assets/video/demo-unboxing.mp4`: unboxing, about 5 seconds, muted, 720 x 1010, H.264.
-- `assets/img/og.jpg`, `icon-512.png`, `apple-touch-icon.png`, `favicon.svg`: brand images.
+- `assets/img/og.jpg`, `icon-512.png`, `apple-touch-icon.png`, `favicon.svg`: brand images. The OG image shows the ₦20,000 price and the pay on delivery in Kano message.
 
 The burned-in "16k" overlay at the top of the source video was cropped out of the hero still and both clips. No third-party watermark is visible in the used footage.
 
 ## QA checklist
 
-Tested in headless Edge at desktop and mobile widths:
+Tested in headless Edge at desktop (1440 x 900) and mobile (390 x 844, with a phone user agent for the Instagram DM link). Last run: 117/117 desktop checks and 36/36 mobile checks passed.
 
 - No console errors, no horizontal overflow from 320 px to 1920 px.
 - Colour palettes and beat toggle update the preview and ARIA state.
 - Tapping a video loads and plays it; playing the second pauses the first.
-- Pack switching updates the summary, order button, mobile order bar price and accessible label.
-- Empty and invalid submissions are blocked in the page; a valid submission builds the correct WhatsApp link, order reference, status panel and copy button.
-- FAQ opens one item at a time.
-- Mobile order bar appears after the hero, hides while the order form is on screen.
-- Privacy page renders with no overflow.
+- Pack cards: only 1 Kit (₦20,000) and 3 Kits (₦55,000) exist, in a two-column grid on desktop and one column on phones. Switching packs updates the summary, order button, mobile bar price and accessible label.
+- Delivery: choosing Lagos adds ₦5,000 (3 kits = ₦60,000, 1 kit = ₦25,000), hides pay on delivery, switches to bank transfer and shows the hint. Choosing Kano shows free delivery, brings pay on delivery back and keeps the total at the pack price. Clearing the state reads `Select your state`.
+- Empty and invalid submissions are blocked in the page. A valid Lagos submission opens the Instagram profile once on desktop (and the ig.me DM link once on mobile), fills the fallback links, builds the correct order reference, delivery line, total and closing line, auto-copies the order or reveals it for manual copy, and fires the expected Meta Pixel events.
+- No WhatsApp text, links, classes or helper functions remain anywhere in the site.
+- FAQ opens one item at a time and the visible answers match the FAQ schema.
+- Mobile order bar appears after the hero, hides while the order form is on screen and always shows the pack price.
+- Privacy page renders with no overflow and describes the Instagram and email flow.
 - Reduced-motion mode shows all sections immediately.
 - OG image, icons, manifest, fonts and every linked asset return 200.
 
