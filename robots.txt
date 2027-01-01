@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://siramran.github.io/neon-rope-light/sitemap.xml
+Sitemap: https://neon.yoyosdevices.com.ng/sitemap.xml

@@ -2,7 +2,8 @@
 
 A fast, mobile-first landing page for the smart RGBIC Neon Rope Light. It uses real footage of the kit, an interactive colour studio, clear pricing and a checkout form that saves each order to a Google Sheet, emails it to the store and shows a confirmation popup. Instagram stays available as an alternative order route.
 
-- **Live site:** https://siramran.github.io/neon-rope-light/
+- **Live site:** https://neon.yoyosdevices.com.ng/ (GitHub Pages custom domain, set in `CNAME`)
+- **Default Pages URL:** https://siramran.github.io/neon-rope-light/ (redirects to the custom domain once DNS is live)
 - **Repo:** https://github.com/SirAmran/neon-rope-light
 - **Seller:** Yoyos Devices, Computer Village, Ikeja, Lagos
 - **Price:** 1 kit for ₦20,000, 3 kits for ₦55,000
@@ -36,7 +37,7 @@ Plain HTML, CSS and JavaScript on the page, plus one Google Apps Script web app 
 - `google-apps-script/appsscript.json`: Apps Script manifest.
 - `google-apps-script/README.md`: backend setup, update steps, table columns, admin URLs and test notes.
 - `assets/`: fonts (`woff2`), images (`webp`, `png`, `jpg`, `svg`) and two short `mp4` clips.
-- `robots.txt`, `sitemap.xml`, `site.webmanifest`, `netlify.toml`, `.nojekyll`.
+- `robots.txt`, `sitemap.xml`, `site.webmanifest`, `netlify.toml`, `CNAME`, `.nojekyll`.
 
 Fonts are subset and self-hosted: Sora for headings, Manrope for body text, plus a small extra subset for the Naira sign (₦). Total first load is roughly 350 KB including fonts, CSS, JS and images. Videos add about 1.4 MB only after a visitor taps play.
 
@@ -56,18 +57,35 @@ On Windows, `python` may not be available, so a Node static server is the simple
 
 ## Deploy
 
-### GitHub Pages (current setup)
+### GitHub Pages with the custom domain (current setup)
 
-The repository is public and Pages is served from the `main` branch root. Any push to `main` updates the live site within a minute or two. The `.nojekyll` file keeps folders such as `assets/` untouched.
+The repository is public and Pages is served from the `main` branch root at **https://neon.yoyosdevices.com.ng/**. Any push to `main` updates the live site within a minute or two. The `.nojekyll` file keeps folders such as `assets/` untouched.
+
+The `CNAME` file in the repo root contains `neon.yoyosdevices.com.ng`, which tells GitHub Pages to serve the site on that subdomain. All hard-coded URLs (canonical, Open Graph, Twitter image, JSON-LD, `privacy.html` canonical, `robots.txt`, `sitemap.xml`) already use `https://neon.yoyosdevices.com.ng/`.
+
+**DNS to set at the registrar for `yoyosdevices.com.ng`:**
+
+| Type | Name | Value |
+| --- | --- | --- |
+| CNAME | `neon` | `siramran.github.io` |
+
+Use DNS only, not a proxy or URL redirect (no Cloudflare orange cloud, no forwarding). Leave every other record for `yoyosdevices.com.ng` alone so the main store keeps working. After DNS has propagated:
+
+1. In the GitHub repo, open **Settings > Pages** and confirm the custom domain shows `neon.yoyosdevices.com.ng` and the DNS check passes.
+2. Tick **Enforce HTTPS** once it is available. Certificates can take up to an hour to issue.
+3. Open https://neon.yoyosdevices.com.ng/ and place one test order, then remove that test row from the sheet.
+
+If DNS check fails, run `nslookup neon.yoyosdevices.com.ng` or check the DNS panel for a duplicate A/AAAA record on the `neon` host, or a wildcard record that conflicts.
 
 ### Netlify or another host
 
-`netlify.toml` is included with long cache headers for assets, no cache for HTML and basic security headers. Drag the folder into Netlify or connect the repo; no build command is needed.
+`netlify.toml` is included with long cache headers for assets, no cache for HTML and basic security headers. Drag the folder into Netlify or connect the repo; no build command is needed. To use Netlify with the same subdomain instead of GitHub Pages, add `neon.yoyosdevices.com.ng` in Netlify's domain settings and point the `neon` CNAME at the Netlify site address. Do not run both hosts on the same hostname. Netlify's form notifications are not used: the page posts straight to the Apps Script webhook, which keeps working on any domain.
 
-### Custom domain later
+### Moving to a different domain later
 
-1. Add a `CNAME` file containing the domain, or set it in the host dashboard.
-2. Replace `https://siramran.github.io/neon-rope-light/` with the new URL in `index.html` (canonical, `og:url`, `og:image`, Twitter image, JSON-LD), `privacy.html` (canonical), `robots.txt` (Sitemap line) and `sitemap.xml`.
+1. Replace the domain in the `CNAME` file.
+2. Replace `https://neon.yoyosdevices.com.ng/` with the new URL in `index.html` (canonical, `og:url`, `og:image`, Twitter image, JSON-LD), `privacy.html` (canonical), `robots.txt` (Sitemap line) and `sitemap.xml`.
+3. Point DNS at the host and update the custom domain in the host dashboard.
 
 ## Backend: orders sheet and webhook
 
@@ -151,7 +169,7 @@ pack=3
 payment=Bank transfer
 notes=Please call before delivery
 consent=yes
-page=https://siramran.github.io/neon-rope-light/
+page=https://neon.yoyosdevices.com.ng/
 website=
 ```
 
@@ -230,7 +248,7 @@ The burned-in "16k" overlay at the top of the source video was cropped out of th
 
 ## QA checklist
 
-Tested in headless Edge at desktop (1440 x 900) and mobile (390 x 844, with a phone user agent for the Instagram DM link). Last run: 147/147 desktop checks and 45/45 mobile checks passed. The check driver mocks only the Apps Script webhook, so the automated runs never create real orders.
+Tested in headless Edge at desktop (1440 x 900) and mobile (390 x 844, with a phone user agent for the Instagram DM link). Last run: 148/148 desktop checks and 46/46 mobile checks passed. The check driver mocks only the Apps Script webhook, so the automated runs never create real orders.
 
 - No console errors, no horizontal overflow from 320 px to 1920 px.
 - Colour palettes and beat toggle update the preview and ARIA state.
@@ -247,6 +265,7 @@ Tested in headless Edge at desktop (1440 x 900) and mobile (390 x 844, with a ph
 - No WhatsApp text, links, classes or helper functions remain anywhere in the site.
 - FAQ opens one item at a time and the visible answers match the FAQ schema.
 - Mobile order bar appears after the hero, hides while the order form is on screen and always shows the pack price.
+- Canonical, Open Graph, Twitter image and JSON-LD URLs use the custom domain; `robots.txt`, `sitemap.xml` and `CNAME` match `neon.yoyosdevices.com.ng` and no old Pages URL remains in the site files.
 - Privacy page renders with no overflow and describes the sheet, Apps Script, both notification emails and the Instagram alternative.
 - Reduced-motion mode shows all sections immediately.
 - OG image, icons, manifest, fonts and every linked asset return 200.
@@ -265,6 +284,7 @@ sitemap.xml                   sitemap
 site.webmanifest              PWA metadata
 netlify.toml                  optional Netlify config
 .nojekyll                     keep assets untouched on GitHub Pages
+CNAME                         GitHub Pages custom domain: neon.yoyosdevices.com.ng
 assets/fonts/                 Sora + Manrope + Naira subsets
 assets/img/                   product stills, posters, icons, OG image
 assets/video/                 two muted demo clips
