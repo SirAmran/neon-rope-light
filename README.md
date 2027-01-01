@@ -61,7 +61,7 @@ On Windows, `python` may not be available, so a Node static server is the simple
 
 The repository is public and Pages is served from the `main` branch root at **https://neon.yoyosdevices.com.ng/**. Any push to `main` updates the live site within a minute or two. The `.nojekyll` file keeps folders such as `assets/` untouched.
 
-The `CNAME` file in the repo root contains `neon.yoyosdevices.com.ng`, which tells GitHub Pages to serve the site on that subdomain. All hard-coded URLs (canonical, Open Graph, Twitter image, JSON-LD, `privacy.html` canonical, `robots.txt`, `sitemap.xml`) already use `https://neon.yoyosdevices.com.ng/`.
+The `CNAME` file in the repo root contains `neon.yoyosdevices.com.ng`, which tells GitHub Pages to serve the site on that subdomain. All hard-coded URLs (canonical, Open Graph, Twitter image, JSON-LD, `privacy.html` canonical, `robots.txt`, `sitemap.xml`) already use `https://neon.yoyosdevices.com.ng/`. A printable step-by-step version of the DNS setup is in [`DOMAIN-SETUP.md`](DOMAIN-SETUP.md).
 
 **DNS to set at the registrar for `yoyosdevices.com.ng`:**
 
@@ -285,6 +285,7 @@ site.webmanifest              PWA metadata
 netlify.toml                  optional Netlify config
 .nojekyll                     keep assets untouched on GitHub Pages
 CNAME                         GitHub Pages custom domain: neon.yoyosdevices.com.ng
+DOMAIN-SETUP.md               DNS record and post-DNS checklist for the custom domain
 assets/fonts/                 Sora + Manrope + Naira subsets
 assets/img/                   product stills, posters, icons, OG image
 assets/video/                 two muted demo clips
