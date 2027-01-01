@@ -1,7 +1,8 @@
 /* ==========================================================================
    Neon Rope Light landing page interactions
-   No dependencies. No data is stored or sent anywhere. The order text is
-   copied on the visitor's device so they can paste it into Instagram or email.
+   No dependencies. Orders are posted to the Google Apps Script web app in
+   SETTINGS.orderWebhook, which saves them to the private orders sheet and
+   emails the team. Instagram and email stay available as alternatives.
    ========================================================================== */
 (function () {
   'use strict';
@@ -13,6 +14,11 @@
   var SETTINGS = {
     instagram: 'yoyosdevices',
     email: 'yoyosdevices@gmail.com',
+    /* Google Apps Script web app (google-apps-script/Code.gs) that saves each
+       order to the orders sheet and emails the team. Replace this with your
+       own /exec URL if you deploy your own copy of the script. */
+    orderWebhook: 'https://script.google.com/macros/s/AKfycbwsfkMfXuQ-J1Vhc_aFmpIEbHCbX9pdrQZ5yfNYMqEnr29tf3h_KzNPQtMwt11zvVfAvQ/exec',
+    orderTimeoutMs: 15000,
     currency: '₦',
     packs: {
       1: { qty: 1, name: '1 Kit', desc: 'One room glow-up', price: 20000 },
@@ -216,7 +222,29 @@
     return lines.join('\n');
   }
 
-  /* ---------- Contact links (Instagram first, email as backup) ---------- */
+  /* Fields posted to the Apps Script webhook (doPost). The script validates
+     them again and recomputes the totals, so the server is the source of truth. */
+  function buildOrderPayload(order, ref, page, extra) {
+    var pack = order.pack || getPack(order.packKey);
+    return {
+      action: 'order',
+      ref: ref,
+      name: order.name,
+      phone: order.phone,
+      address: order.address,
+      city: order.city,
+      state: order.state,
+      pack: order.packKey || getPackKey(pack.qty),
+      payment: order.payment,
+      notes: order.notes || '',
+      consent: 'yes',
+      page: page || '',
+      /* Honeypot: visitors never see or fill this field. */
+      website: (extra && extra.website) || ''
+    };
+  }
+
+  /* ---------- Contact links (Instagram alternative, email as backup) ---------- */
   function instagramProfileUrl() {
     return 'https://www.instagram.com/' + SETTINGS.instagram + '/';
   }
@@ -250,6 +278,7 @@
     reference: reference,
     validateOrder: validateOrder,
     buildOrderMessage: buildOrderMessage,
+    buildOrderPayload: buildOrderPayload,
     instagramProfileUrl: instagramProfileUrl,
     instagramDmUrl: instagramDmUrl,
     buildInstagramUrl: buildInstagramUrl,
@@ -463,7 +492,7 @@
     });
   }
 
-  /* ---------- Checkout: pack sync, delivery, validation, Instagram order ---------- */
+  /* ---------- Checkout: pack sync, delivery, validation, order webhook ---------- */
   function initCheckout() {
     var form = $('#orderForm');
     if (!form) return;
@@ -486,7 +515,10 @@
     var btnPrice = $('#btnPrice');
     var barPrice = $('#mobileBarPrice');
     var submitBtn = $('#submitBtn');
+    var submitLabel = $('#submitLabel');
+    var igOrderBtn = $('#igOrderBtn');
     var status = $('#orderStatus');
+    var statusIcon = $('#statusIcon');
     var statusTitle = $('#statusTitle');
     var statusText = $('#statusText');
     var igFallback = $('#igFallback');
@@ -494,9 +526,30 @@
     var copyBtn = $('#copyOrder');
     var copyArea = $('#orderCopyText');
     var errorBox = $('#formError');
+    var honeypot = form.elements['website'];
+
+    /* Order confirmation popup */
+    var modal = $('#orderModal');
+    var modalCard = $('#orderModalCard');
+    var modalDone = $('#orderModalDone');
+    var modalName = $('#modalName');
+    var modalPhone = $('#modalPhone');
+    var modalRef = $('#modalRef');
+    var modalPack = $('#modalPack');
+    var modalDeliveryLabel = $('#modalDeliveryLabel');
+    var modalDelivery = $('#modalDelivery');
+    var modalPayment = $('#modalPayment');
+    var modalTotal = $('#modalTotal');
+    var modalNext = $('#modalNext');
 
     var currentPackKey = '1';
     var lastOrder = null;
+    var attemptRef = null;
+    var submitting = false;
+    var modalOpen = false;
+    var lastFocused = null;
+
+    function setText(el, value) { if (el) el.textContent = value; }
 
     function selectedPackValue() {
       var checked = packInputs.filter(function (i) { return i.checked; })[0];
@@ -527,8 +580,8 @@
       if (barPrice) barPrice.textContent = priceText;
       if (submitBtn) {
         submitBtn.setAttribute('aria-label', state
-          ? 'Order ' + pack.name + ' to ' + state + ' for ' + totalText + ' via Instagram'
-          : 'Order ' + pack.name + ' for ' + priceText + ' via Instagram');
+          ? 'Place order: ' + pack.name + ' to ' + state + ' for ' + totalText
+          : 'Place order: ' + pack.name + ' for ' + priceText);
       }
     }
 
@@ -562,11 +615,15 @@
 
     packInputs.forEach(function (input) {
       on(input, 'change', function () {
-        if (input.checked) syncPack(input.value, true);
+        if (input.checked) {
+          attemptRef = null;
+          syncPack(input.value, true);
+        }
       });
     });
 
     on(stateSelect, 'change', function () {
+      attemptRef = null;
       syncState();
       trackEngaged();
     });
@@ -632,6 +689,8 @@
       on(form, type, function (event) {
         var t = event.target;
         if (!t || !t.name) return;
+        /* A changed order is a new attempt: do not reuse the earlier reference. */
+        attemptRef = null;
         if (t.getAttribute('aria-invalid') === 'true') {
           setFieldError(t.name, null);
         }
@@ -664,8 +723,256 @@
       }, 1500);
     }
 
+    /* ---------- Inline status panel (Instagram alternative and order failures) ---------- */
+    function hideStatus() {
+      if (!status) return;
+      status.hidden = true;
+      status.classList.remove('is-error', 'is-ig');
+    }
+
+    function showStatus(kind, title, text) {
+      if (!status) return;
+      status.hidden = false;
+      status.classList.toggle('is-error', kind === 'error');
+      status.classList.toggle('is-ig', kind === 'ig');
+      if (statusIcon) statusIcon.textContent = kind === 'error' ? '!' : '✓';
+      if (statusTitle) statusTitle.textContent = title;
+      if (statusText) statusText.textContent = text;
+      if (typeof status.scrollIntoView === 'function') {
+        try {
+          status.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'nearest' });
+        } catch (err) { /* older browsers */ }
+      }
+    }
+
+    /* ---------- Order confirmation popup ---------- */
+    function firstNameOf(name) {
+      var first = cleanLine(name, 70).split(' ')[0] || 'there';
+      return first.charAt(0).toUpperCase() + first.slice(1);
+    }
+
+    function fillModal(order, ref, totals) {
+      var phone = order.phoneDisplay || formatPhoneForMessage(order.phone);
+      setText(modalName, firstNameOf(order.name));
+      setText(modalPhone, phone);
+      setText(modalRef, ref);
+      setText(modalPack, order.pack.name + ' (' + formatNaira(order.pack.price) + ')');
+      setText(modalDeliveryLabel, 'Delivery (' + order.state + ')');
+      setText(modalDelivery, totals.deliveryFee === 0 ? 'Free' : formatNaira(totals.deliveryFee));
+      setText(modalPayment, order.payment);
+      setText(modalTotal, formatNaira(totals.total));
+      if (modalNext) {
+        modalNext.textContent = order.payment === 'Bank transfer'
+          ? 'Next step: we will send our bank account details to ' + phone + ' or on Instagram or email. Your order is confirmed once the transfer is received.'
+          : 'Next step: keep your phone nearby. We will call or message you on ' + phone + ' to confirm your order and delivery time. Pay the rider when your kit arrives.';
+      }
+    }
+
+    function focusableInModal() {
+      if (!modal) return [];
+      return $all('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])', modal).filter(function (el) {
+        return !el.disabled && el.getClientRects().length > 0;
+      });
+    }
+
+    function openModal() {
+      if (!modal) return;
+      /* Focus always returns to Place order when the popup closes. */
+      lastFocused = submitBtn;
+      modalOpen = true;
+      modal.hidden = false;
+      document.body.classList.add('order-modal-open');
+      window.setTimeout(function () {
+        if (!modalOpen) return;
+        var target = modalDone || modalCard;
+        if (target && typeof target.focus === 'function') {
+          try { target.focus({ preventScroll: true }); } catch (err) { try { target.focus(); } catch (e) { /* ignore */ } }
+        }
+      }, 30);
+    }
+
+    function resetForm() {
+      form.reset();
+      attemptRef = null;
+      clearErrors();
+      hideStatus();
+      if (copyArea) { copyArea.hidden = true; copyArea.value = ''; }
+      if (copyBtn) copyBtn.textContent = 'Copy order';
+      syncPack(selectedPackValue(), false);
+      syncState();
+    }
+
+    function closeModal() {
+      if (!modal || !modalOpen) return;
+      modalOpen = false;
+      modal.hidden = true;
+      document.body.classList.remove('order-modal-open');
+      resetForm();
+      var target = lastFocused && document.body.contains(lastFocused) && typeof lastFocused.focus === 'function' ? lastFocused : submitBtn;
+      if (target && typeof target.focus === 'function') {
+        try { target.focus({ preventScroll: true }); } catch (err) { try { target.focus(); } catch (e) { /* ignore */ } }
+      }
+      lastFocused = null;
+    }
+
+    on(modal, 'click', function (event) {
+      var t = event.target;
+      var closer = t && t.closest ? t.closest('[data-order-modal-close]') : null;
+      if (closer) closeModal();
+    });
+
+    on(document, 'keydown', function (event) {
+      if (!modalOpen) return;
+      var key = event.key || '';
+      if (key === 'Escape' || key === 'Esc' || event.keyCode === 27) {
+        event.preventDefault();
+        closeModal();
+        return;
+      }
+      if (key === 'Tab' || event.keyCode === 9) {
+        var items = focusableInModal();
+        if (!items.length) { event.preventDefault(); return; }
+        var first = items[0];
+        var last = items[items.length - 1];
+        var active = document.activeElement;
+        var inside = modal.contains(active);
+        if (event.shiftKey) {
+          if (!inside || active === first) { event.preventDefault(); last.focus(); }
+        } else if (!inside || active === last) {
+          event.preventDefault(); first.focus();
+        }
+      }
+    });
+
+    /* ---------- Placing an order through the Apps Script webhook ---------- */
+    function setSubmitting(busy) {
+      submitting = busy;
+      if (submitBtn) {
+        submitBtn.disabled = busy;
+        submitBtn.classList.toggle('is-loading', busy);
+      }
+      if (submitLabel) submitLabel.textContent = busy ? 'Placing order...' : 'Place order';
+    }
+
+    function handleOrderSuccess(order, ref, data, url, emailUrl) {
+      var finalRef = data && typeof data.ref === 'string' && /^NR-[A-Z2-9]{6}$/.test(data.ref) ? data.ref : ref;
+      var totals = (data && data.totals) || { subtotal: order.pack.price, deliveryFee: order.deliveryFee, total: order.total };
+      totals = {
+        subtotal: Number(totals.subtotal) || order.pack.price,
+        deliveryFee: Number(totals.deliveryFee) || 0,
+        total: Number(totals.total) || order.total
+      };
+      attemptRef = null;
+      lastOrder = { ref: finalRef, message: buildOrderMessage(order, finalRef), url: url, emailUrl: emailUrl, packKey: order.packKey, pack: order.pack };
+      if (igFallback) igFallback.setAttribute('href', url);
+      if (emailFallback) emailFallback.setAttribute('href', emailUrl);
+      hideStatus();
+      fillModal(order, finalRef, totals);
+      openModal();
+      setSubmitting(false);
+
+      trackInitiateCheckout(order.packKey);
+      track('Purchase', {
+        content_name: 'Neon Rope Light',
+        content_category: 'Smart Lighting',
+        content_ids: ['neon-rope-light'],
+        content_type: 'product',
+        contents: [{ id: 'neon-rope-light', quantity: order.pack.qty, item_price: order.pack.price }],
+        num_items: order.pack.qty,
+        value: totals.total,
+        currency: 'NGN',
+        order_id: finalRef
+      });
+    }
+
+    function handleOrderFailure(order, ref, errorMessage, message, url, emailUrl) {
+      var handle = '@' + SETTINGS.instagram;
+      lastOrder = { ref: ref, message: message, url: url, emailUrl: emailUrl, packKey: order.packKey, pack: order.pack };
+      if (igFallback) igFallback.setAttribute('href', url);
+      if (emailFallback) emailFallback.setAttribute('href', emailUrl);
+      if (copyBtn) copyBtn.textContent = 'Copy order';
+      if (copyArea) { copyArea.hidden = true; copyArea.value = ''; }
+      setSubmitting(false);
+      showStatus('error', 'We could not place order ' + ref + ' online',
+        (errorMessage ? errorMessage + ' ' : '') + 'Your details are still in the form, so you can tap Place order to try again. Or send the same order to ' + handle + ' on Instagram or by email and we will confirm it by hand.');
+    }
+
+    function placeOrder(order) {
+      if (submitting) return;
+      var ref = attemptRef || reference();
+      attemptRef = ref;
+      var page = (window.location && window.location.href) || '';
+      if (page.length > 280) page = page.slice(0, 280);
+      var payload = buildOrderPayload(order, ref, page, { website: honeypot ? honeypot.value : '' });
+      var message = buildOrderMessage(order, ref);
+      var url = buildInstagramUrl();
+      var emailUrl = buildEmailUrl(message, ref);
+
+      hideStatus();
+      setSubmitting(true);
+
+      var settled = false;
+      var timer = null;
+      function finish(ok, data, errorMessage) {
+        if (settled) return;
+        settled = true;
+        if (timer) window.clearTimeout(timer);
+        if (ok) handleOrderSuccess(order, ref, data, url, emailUrl);
+        else handleOrderFailure(order, ref, errorMessage, message, url, emailUrl);
+      }
+
+      if (!SETTINGS.orderWebhook || typeof window.fetch !== 'function') {
+        finish(false, null, 'Online ordering is not available right now.');
+        return;
+      }
+
+      timer = window.setTimeout(function () {
+        finish(false, null, 'The order service took too long to answer.');
+      }, SETTINGS.orderTimeoutMs || 15000);
+
+      var body = [];
+      Object.keys(payload).forEach(function (key) {
+        body.push(encodeURIComponent(key) + '=' + encodeURIComponent(payload[key] == null ? '' : payload[key]));
+      });
+
+      window.fetch(SETTINGS.orderWebhook, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+        body: body.join('&'),
+        redirect: 'follow'
+      }).then(function (response) {
+        if (!response.ok) throw new Error('Server returned ' + response.status);
+        return response.text();
+      }).then(function (text) {
+        var data = null;
+        try { data = JSON.parse(text); } catch (err) { data = null; }
+        if (!data || typeof data !== 'object') {
+          finish(false, null, 'We did not get a clear answer from the order service.');
+          return;
+        }
+        if (data.success === true && data.skipped !== true) { finish(true, data, null); return; }
+        if (data.success === false) { finish(false, data, data.error || 'The order was not saved.'); return; }
+        finish(false, null, 'We could not save your order right now.');
+      }).catch(function () {
+        finish(false, null, 'We could not reach the order service. Check your connection and tap Place order again.');
+      });
+    }
+
     on(form, 'submit', function (event) {
       event.preventDefault();
+      engaged = true;
+      if (submitting) return;
+      var result = validateOrder(collectValues());
+      if (!result.valid) {
+        showErrors(result);
+        return;
+      }
+      clearErrors();
+      placeOrder(result.order);
+    });
+
+    /* ---------- Instagram alternative: open the chat with the order ready to paste ---------- */
+    on(igOrderBtn, 'click', function () {
       engaged = true;
       var result = validateOrder(collectValues());
       if (!result.valid) {
@@ -679,24 +986,14 @@
       var message = buildOrderMessage(result.order, ref);
       var url = buildInstagramUrl();
       var emailUrl = buildEmailUrl(message, ref);
-      lastOrder = { ref: ref, message: message, url: url, packKey: result.order.packKey, pack: result.order.pack };
+      lastOrder = { ref: ref, message: message, url: url, emailUrl: emailUrl, packKey: result.order.packKey, pack: result.order.pack };
 
       if (igFallback) igFallback.setAttribute('href', url);
       if (emailFallback) emailFallback.setAttribute('href', emailUrl);
       if (copyBtn) copyBtn.textContent = 'Copy order';
       if (copyArea) { copyArea.hidden = true; copyArea.value = ''; }
-      if (statusTitle) statusTitle.textContent = 'Order ' + ref + ' is ready to send';
-      if (statusText) {
-        statusText.textContent = 'Instagram should have opened in a new tab. Paste your order into the chat with ' + handle + ' and tap send. If nothing opened, tap Open Instagram or copy the order below.';
-      }
-      if (status) {
-        status.hidden = false;
-        if (typeof status.scrollIntoView === 'function') {
-          try {
-            status.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'nearest' });
-          } catch (err) { /* older browsers */ }
-        }
-      }
+      showStatus('ig', 'Order ' + ref + ' is ready to send',
+        'Instagram should have opened in a new tab. Paste your order into the chat with ' + handle + ' and tap send. If nothing opened, tap Open Instagram or copy the order below.');
 
       trackInitiateCheckout(result.order.packKey);
       track('Contact', {

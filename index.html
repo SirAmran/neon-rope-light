@@ -576,10 +576,14 @@
 
         <div class="checkout" id="checkout">
           <form class="order-form" id="orderForm" action="#" novalidate>
+            <div class="hp-field" aria-hidden="true">
+              <label for="website">Leave this field empty</label>
+              <input id="website" name="website" type="text" tabindex="-1" autocomplete="off">
+            </div>
             <div class="form-head">
               <span class="step-pill">Order details</span>
               <h3>Where should we send your glow?</h3>
-              <p>Fill this in and we'll open Instagram with your order copied and ready to paste. Delivery is free in Kano and ₦5,000 to other states.</p>
+              <p>Fill this in and tap Place order. We save your order and show your reference straight away. Delivery is free in Kano and ₦5,000 to other states.</p>
             </div>
 
             <div class="field-grid">
@@ -617,7 +621,7 @@
                 </label>
                 <label class="pay-opt">
                   <input id="payBank" type="radio" name="payment" value="Bank transfer">
-                  <span class="pay-box"><b>Bank transfer</b><small>We send the account details in Instagram DM or email.</small></span>
+                  <span class="pay-box"><b>Bank transfer</b><small>We send the account details after you order, by phone, Instagram or email.</small></span>
                 </label>
               </div>
               <p class="pay-hint" id="payHint" hidden>Outside Kano, orders are paid by bank transfer. Pay on delivery is available within Kano only.</p>
@@ -630,11 +634,11 @@
 
             <label class="consent" for="consent">
               <input id="consent" name="consent" type="checkbox" required>
-              <span>Okay to contact me on Instagram or by phone about this order.</span>
+              <span>Okay to contact me by phone, Instagram or email about this order.</span>
             </label>
 
             <p class="form-error" id="formError" role="alert" hidden></p>
-            <p class="form-privacy">Your details are only used to prepare and confirm this order. Nothing is stored on this page. <a href="privacy.html">Privacy note</a>.</p>
+            <p class="form-privacy">We save your order to our private orders sheet and use your details only to confirm and deliver it. <a href="privacy.html">Privacy note</a>.</p>
             <span class="sr-only" id="phoneHint">Enter a Nigerian mobile number, for example 0803 123 4567.</span>
           </form>
 
@@ -666,16 +670,19 @@
               <span>Total</span>
               <strong id="sumTotal">₦20,000</strong>
             </div>
-            <p class="summary-fine">Free delivery within Kano. A flat ₦5,000 delivery fee applies to other states. No payment is taken on this page.</p>
+            <p class="summary-fine">Free delivery within Kano. A flat ₦5,000 delivery fee applies to other states. No payment is taken on this page. Orders outside Kano are paid by bank transfer.</p>
 
-            <button class="btn btn-ig btn-lg btn-block" id="submitBtn" type="submit" form="orderForm" aria-label="Order 1 Kit for ₦20,000 via Instagram">
+            <button class="btn btn-primary btn-lg btn-block" id="submitBtn" type="submit" form="orderForm" aria-label="Place order: 1 Kit for ₦20,000">
+              <span id="submitLabel">Place order</span> <span class="btn-price" id="btnPrice">₦20,000</span>
+            </button>
+            <button class="btn btn-ig-line btn-block" id="igOrderBtn" type="button">
               <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5.2" fill="none" stroke="currentColor" stroke-width="2.1"/><circle cx="12" cy="12" r="4.1" fill="none" stroke="currentColor" stroke-width="2.1"/><circle cx="17.3" cy="6.7" r="1.3" fill="currentColor"/></svg>
-              <span>Order on Instagram</span> <span class="btn-price" id="btnPrice">₦20,000</span>
+              <span>Order on Instagram instead</span>
             </button>
             <a class="summary-chat" href="https://www.instagram.com/yoyosdevices/" target="_blank" rel="noopener" data-cta="chat-first">Prefer to ask first? Message us on Instagram</a>
 
             <div class="order-status" id="orderStatus" role="status" aria-live="polite" hidden>
-              <span class="status-icon" aria-hidden="true">✓</span>
+              <span class="status-icon" id="statusIcon" aria-hidden="true">✓</span>
               <div>
                 <b id="statusTitle">Almost there: paste and send on Instagram</b>
                 <p id="statusText">Instagram should open with your order copied. Paste it into the chat with @yoyosdevices and tap send. If nothing opened, tap Open Instagram or copy the order below.</p>
@@ -691,7 +698,7 @@
         </div>
 
         <noscript>
-          <p class="noscript-note">JavaScript is needed to prepare your order on this page. You can still <a href="https://www.instagram.com/yoyosdevices/" target="_blank" rel="noopener">message us on Instagram</a> or email <a href="mailto:yoyosdevices@gmail.com">yoyosdevices@gmail.com</a> to order.</p>
+          <p class="noscript-note">JavaScript is needed to place your order on this page. You can still <a href="https://www.instagram.com/yoyosdevices/" target="_blank" rel="noopener">message us on Instagram</a> or email <a href="mailto:yoyosdevices@gmail.com">yoyosdevices@gmail.com</a> to order.</p>
         </noscript>
       </div>
     </section>
@@ -847,6 +854,30 @@
       <span>Neon Rope Light · From ₦20,000 · Made for rooms that deserve better.</span>
     </div>
   </footer>
+
+  <!-- Order confirmation popup -->
+  <div class="order-modal" id="orderModal" hidden>
+    <div class="order-modal-backdrop" data-order-modal-close></div>
+    <div class="order-modal-card" id="orderModalCard" role="dialog" aria-modal="true" aria-labelledby="orderModalTitle" aria-describedby="orderModalSub" tabindex="-1">
+      <button class="order-modal-x" type="button" aria-label="Close order confirmation" data-order-modal-close>&times;</button>
+      <span class="order-modal-check" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </span>
+      <p class="order-modal-kicker">Order received</p>
+      <h3 id="orderModalTitle">Thank you, <span id="modalName">Customer</span>!</h3>
+      <p class="order-modal-sub" id="orderModalSub">Your order is saved. We will contact you on <b id="modalPhone">your phone</b> to confirm it.</p>
+      <p class="order-modal-ref"><span>Order reference</span> <b id="modalRef">NR-XXXXXX</b></p>
+      <dl class="order-modal-rows">
+        <div><dt>Pack</dt><dd id="modalPack">1 Kit (₦20,000)</dd></div>
+        <div><dt id="modalDeliveryLabel">Delivery</dt><dd id="modalDelivery">Free</dd></div>
+        <div><dt>Payment</dt><dd id="modalPayment">Pay on delivery</dd></div>
+      </dl>
+      <div class="order-modal-total"><span>Total</span><strong id="modalTotal">₦20,000</strong></div>
+      <p class="order-modal-next" id="modalNext"></p>
+      <p class="order-modal-note">Need to change something? Message us on Instagram <a href="https://www.instagram.com/yoyosdevices/" target="_blank" rel="noopener">@yoyosdevices</a> or email <a href="mailto:yoyosdevices@gmail.com">yoyosdevices@gmail.com</a> and mention your reference.</p>
+      <button class="btn btn-primary btn-lg btn-block" id="orderModalDone" type="button" data-order-modal-close>Done</button>
+    </div>
+  </div>
 
   <!-- Mobile sticky CTA -->
   <div class="mobile-bar" id="mobileBar">
